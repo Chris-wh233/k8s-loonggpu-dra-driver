@@ -111,3 +111,28 @@ func TestResourceClaimValidatingWebhook(t *testing.T) {
 		})
 	}
 }
+
+func TestV1ConfigAdmission(t *testing.T) {
+	for kind, resource := range map[string]string{"ResourceClaim": "resourceclaims", "ResourceClaimTemplate": "resourceclaimtemplates"} {
+		for _, override := range []bool{false, true} {
+			parameters := map[string]any{"apiVersion": "gpu.resource.loongson.cn/v1alpha1", "kind": "GpuConfig"}
+			if override {
+				parameters["access"] = "compute"
+			}
+			config := map[string]any{"opaque": map[string]any{"driver": "gpu.loongson.cn", "parameters": parameters}}
+			spec := map[string]any{"devices": map[string]any{"config": []any{config}}}
+			if kind == "ResourceClaimTemplate" {
+				spec = map[string]any{"spec": spec}
+			}
+			raw, err := json.Marshal(map[string]any{"apiVersion": "resource.k8s.io/v1", "kind": kind, "spec": spec})
+			require.NoError(t, err)
+			req := &admissionv1.AdmissionRequest{}
+			req.Resource.Group = "resource.k8s.io"
+			req.Resource.Version = "v1"
+			req.Resource.Resource = resource
+			req.Object.Raw = raw
+			response := admitResourceClaimParameters(admissionv1.AdmissionReview{Request: req})
+			assert.Equal(t, !override, response.Allowed, "%s: %v", kind, response.Result)
+		}
+	}
+}
