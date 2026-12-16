@@ -1,0 +1,63 @@
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: loonggpu-render
+spec:
+  spec:
+    devices:
+      requests:
+      - name: graphics
+        exactly:
+          deviceClassName: graphics.gpu.loongson.cn
+          count: 2
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: loonggpu-render
+spec:
+  restartPolicy: Never
+  securityContext: {runAsUser: 10001, supplementalGroups: [44, 992]}
+  resourceClaims:
+  - name: gpu
+    resourceClaimTemplateName: loonggpu-render
+  containers:
+  - name: gsgpu
+    image: localhost/loonggpu-dra:dev
+    command: ["/usr/lib/loongarch64-linux-gnu/ld-linux-loongarch-lp64d.so.1","/render","/dev/dri/renderD128"]
+    env:
+    - {name: LD_LIBRARY_PATH, value: "/usr/lib/loongarch64-linux-gnu:/usr/lib/loongarch64-linux-gnu/gsgpu"}
+    - {name: __EGL_VENDOR_LIBRARY_FILENAMES, value: "/usr/share/glvnd/egl_vendor.d/40_gsgpu.json"}
+    - {name: GBM_BACKEND, value: "gsgpu"}
+    resources:
+      claims:
+      - name: gpu
+    volumeMounts:
+    - {name: render, mountPath: /render, readOnly: true}
+    - {name: libs, mountPath: /usr/lib/loongarch64-linux-gnu, readOnly: true}
+    - {name: egl, mountPath: /usr/share/glvnd, readOnly: true}
+    - {name: ids, mountPath: /usr/share/libldrm, readOnly: true}
+  - name: loonggpu
+    image: localhost/loonggpu-dra:dev
+    command: ["/usr/lib/loongarch64-linux-gnu/ld-linux-loongarch-lp64d.so.1","/render","/dev/dri/renderD129"]
+    env:
+    - {name: LD_LIBRARY_PATH, value: "/usr/lib/loongarch64-linux-gnu:/usr/lib/loongarch64-linux-gnu/loonggpu"}
+    - {name: __EGL_VENDOR_LIBRARY_FILENAMES, value: "/usr/share/glvnd/egl_vendor.d/40_loonggpu.json"}
+    - {name: GBM_BACKEND, value: "loonggpu"}
+    resources:
+      claims:
+      - name: gpu
+    volumeMounts:
+    - {name: render, mountPath: /render, readOnly: true}
+    - {name: libs, mountPath: /usr/lib/loongarch64-linux-gnu, readOnly: true}
+    - {name: egl, mountPath: /usr/share/glvnd, readOnly: true}
+    - {name: ids, mountPath: /usr/share/libldrm, readOnly: true}
+  volumes:
+  - name: render
+    hostPath: {path: /home/chris/dev/k8s-loonggpu-dra-driver/bin/render, type: File}
+  - name: libs
+    hostPath: {path: /usr/lib/loongarch64-linux-gnu, type: Directory}
+  - name: egl
+    hostPath: {path: /usr/share/glvnd, type: Directory}
+  - name: ids
+    hostPath: {path: /usr/share/libldrm, type: Directory}
