@@ -1,0 +1,52 @@
+# k8s-loonggpu-dra-driver
+
+面向 Linux loong64 的 Kubernetes DRA 整卡驱动。以 loonggpu 内核模块下的 DRM 设备对为发现入口，按 render minor 关联 KCD 计算拓扑。一个节点池只发布每张卡一次。参考版本和许可证见 NOTICE 与 LICENSE。
+
+| DeviceClass | 候选 | CDI 设备 |
+|---|---|---|
+| gpu.loongson.cn | LG210 且具备 KCD | card、renderD、kcd |
+| graphics.gpu.loongson.cn | LG100 和 LG210 | card、renderD |
+
+每个请求须显式选类。属性 productName 取内核 GPU family，现场用户态 LG110 对应 LG100。图形类可能分到 LG210。整卡由独立 Claim 独占，同一个 Claim 可供多个 Pod 使用。使用 CDI 的容器自行提供匹配的用户态驱动。KCD 为共享入口，多计算卡间的访问隔离尚未验证。
+
+## 构建和检查
+
+在 10.130.43.155 的 chris 账户下运行。构建仅在同名容器执行，Go 依赖使用 vendor。bin/discover 仅读取宿主机设备。
+
+```sh
+cd /home/chris/dev/k8s-loonggpu-dra-driver
+docker exec -w /root/k8s-loonggpu-dra-driver k8s-loonggpu-dra-driver make test image
+./bin/discover
+sudo ctr -n k8s.io images import bin/image.tar
+```
+
+Git 由宿主机挂载目录属主管理。容器 root 若需查看历史，可在仓库中执行 git -c safe.directory=/root/k8s-loonggpu-dra-driver log --oneline。默认镜像为 localhost/loonggpu-dra:dev，导入到所有目标节点。镜像更新后重启 DaemonSet 使新进程生效。
+
+## 部署
+
+在能连接集群且安装 Helm 的客户端使用 chart。也可以在客户端执行 helm template，将输出交给宿主机 kubectl apply -f -。部署仅需一份，示例使用独立命名空间。
+
+```sh
+helm upgrade --install loonggpu ./chart -n loonggpu-system --create-namespace
+kubectl -n loonggpu-system rollout status ds/loonggpu-dra
+kubectl get resourceslices -o yaml
+kubectl create -f example/mixed.yaml
+kubectl logs loonggpu-mixed --all-containers --prefix
+kubectl delete -f example/mixed.yaml
+```
+
+可选准入服务默认关闭。准备域名为 loonggpu-webhook.<命名空间>.svc 的 TLS 证书和密钥，创建对应 Secret，设置 webhook.enabled=true、webhook.secret 和 webhook.caBundle（PEM CA 的 base64 文本）。准入规则仅匹配本驱动的 Claim 和 Template 配置。access 只能由 DeviceClass 设置。节点会独立校验。
+
+仅宿主机联调时可用以下命令替代 DaemonSet。待进程运行后从另一终端创建 chart/templates/deviceclasses.yaml。不可同时启动两种模式。
+
+```sh
+sudo ./bin/gpu-kubeletplugin --node-name=zhaixiaojuan-pc --kubeconfig="$HOME/.kube/config"
+```
+
+## 验证和回收
+
+- example/claims.yaml 提供独立 Claim，需要 Pod 消费。example/mixed.yaml 使用模板在单 Pod 两容器间按请求分别分配计算和图形卡。
+- example/graphics-lg210.yaml 限制现场 NUMA 和 PCIe 根，验证 LG210 可以只注入图形设备。它与 claims.yaml 的图形 Claim 同名，请分别测试。
+- test/render.yaml 为目标机专用，依赖现场路径、组号、render 编号和匹配的宿主机用户态库。先在宿主机仓库根执行 bash test/build-render.sh，脚本将开发头和链接库送入容器编译。再执行 kubectl create -f test/render.yaml，查看 kubectl logs loonggpu-render --all-containers --prefix。两容器共享双卡 Claim，均应读回 RGBA=255,0,255,255。
+- 设备变化后重启插件重新扫描。每次 Prepare 校验设备身份。只有在所有消费者和测试 Claim 删除、专用 CDI 文件和 checkpoint 条目已清空后再卸载。使用对应的 kubectl delete -f 和 helm uninstall loonggpu -n loonggpu-system，检查遗留的本驱动 ResourceSlice。
+- 已在 Kubernetes 1.37.0、containerd 2.1.4、Loongnix 25 和 loonggpu 1.0.2 源码环境完成实机验证。计算探针验证 KCD 版本与进程节点数，尚未运行用户态计算内核。
