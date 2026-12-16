@@ -1,0 +1,5 @@
+apiVersion: v2
+name: loonggpu-dra
+version: 0.1.0
+appVersion: dev
+description: Whole-device DRA driver for LoongGPU

@@ -1,0 +1,9 @@
+image: localhost/loonggpu-dra:dev
+pullPolicy: IfNotPresent
+nodeSelector:
+  kubernetes.io/os: linux
+  kubernetes.io/arch: loong64
+webhook:
+  enabled: false
+  secret: loonggpu-webhook-tls
+  caBundle: ""

@@ -1,0 +1,67 @@
+{{- if .Values.webhook.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loonggpu-webhook
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loonggpu-webhook}
+  template:
+    metadata:
+      labels: {app: loonggpu-webhook}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+      - name: webhook
+        image: {{ .Values.image | quote }}
+        imagePullPolicy: {{ .Values.pullPolicy }}
+        command: ["/webhook"]
+        args: ["--port=8443","--tls-cert-file=/tls/tls.crt","--tls-private-key-file=/tls/tls.key"]
+        volumeMounts:
+        - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+      - name: tls
+        secret:
+          secretName: {{ .Values.webhook.secret }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loonggpu-webhook
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: {app: loonggpu-webhook}
+  ports:
+  - {port: 443, targetPort: 8443}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: loonggpu-dra
+webhooks:
+- name: validate.gpu.loongson.cn
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  timeoutSeconds: 5
+  failurePolicy: Fail
+  matchConditions:
+  - name: loonggpu-config
+    expression: >-
+      request.resource.resource == 'resourceclaims' ?
+      has(object.spec.devices.config) && object.spec.devices.config.exists(c, has(c.opaque) && c.opaque.driver == 'gpu.loongson.cn') :
+      has(object.spec.spec.devices.config) && object.spec.spec.devices.config.exists(c, has(c.opaque) && c.opaque.driver == 'gpu.loongson.cn')
+  clientConfig:
+    caBundle: {{ required "webhook.caBundle is required" .Values.webhook.caBundle | quote }}
+    service:
+      name: loonggpu-webhook
+      namespace: {{ .Release.Namespace }}
+      path: /validate-resource-claim-parameters
+  rules:
+  - operations: [CREATE, UPDATE]
+    apiGroups: [resource.k8s.io]
+    apiVersions: [v1]
+    resources: [resourceclaims, resourceclaimtemplates]
+{{- end }}

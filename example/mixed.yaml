@@ -1,0 +1,43 @@
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: loonggpu-mixed
+spec:
+  spec:
+    devices:
+      requests:
+      - name: compute
+        exactly:
+          deviceClassName: gpu.loongson.cn
+          count: 1
+      - name: graphics
+        exactly:
+          deviceClassName: graphics.gpu.loongson.cn
+          count: 1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: loonggpu-mixed
+spec:
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimTemplateName: loonggpu-mixed
+  containers:
+  - name: compute
+    image: localhost/loonggpu-dra:dev
+    imagePullPolicy: IfNotPresent
+    command: ["/probe", "compute"]
+    resources:
+      claims:
+      - name: gpu
+        request: compute
+  - name: graphics
+    image: localhost/loonggpu-dra:dev
+    imagePullPolicy: IfNotPresent
+    command: ["/probe", "graphics"]
+    resources:
+      claims:
+      - name: gpu
+        request: graphics
