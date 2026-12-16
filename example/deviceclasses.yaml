@@ -1,0 +1,31 @@
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: gpu.loongson.cn
+spec:
+  selectors:
+  - cel:
+      expression: "device.driver == 'gpu.loongson.cn' && device.attributes['gpu.loongson.cn'].productName == 'LG210' && device.attributes['gpu.loongson.cn'].kcd"
+  config:
+  - opaque:
+      driver: gpu.loongson.cn
+      parameters:
+        apiVersion: gpu.resource.loongson.cn/v1alpha1
+        kind: GpuConfig
+        access: compute
+---
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: graphics.gpu.loongson.cn
+spec:
+  selectors:
+  - cel:
+      expression: "device.driver == 'gpu.loongson.cn' && device.attributes['gpu.loongson.cn'].productName in ['LG100', 'LG210']"
+  config:
+  - opaque:
+      driver: gpu.loongson.cn
+      parameters:
+        apiVersion: gpu.resource.loongson.cn/v1alpha1
+        kind: GpuConfig
+        access: graphics
