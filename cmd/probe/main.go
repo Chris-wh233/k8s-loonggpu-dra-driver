@@ -45,6 +45,7 @@ func main() {
 	}
 	k, err := os.OpenFile("/dev/kcd", os.O_RDWR, 0)
 	if err == nil {
+		probeKCD(k)
 		k.Close()
 	} else if !os.IsNotExist(err) {
 		log.Fatal(err)
@@ -56,5 +57,26 @@ func main() {
 	fmt.Println("PASS")
 	if os.Getenv("HOLD") == "true" {
 		time.Sleep(time.Hour)
+	}
+}
+
+// These are the loong64 UAPI layouts from loonggpu-1.0.2/include/kcd_ioctl.h.
+func probeKCD(f *os.File) {
+	var version struct{ Major, Minor uint32 }
+	// LGKCD_IOC_GET_VERSION: _IOR('K', 1, version).
+	if _, _, e := unix.Syscall(unix.SYS_IOCTL, f.Fd(), 0x80004b01|unsafe.Sizeof(version)<<16, uintptr(unsafe.Pointer(&version))); e != 0 {
+		log.Fatal("KCD version: ", e)
+	}
+	// LGKCD_IOC_GET_PROCESS_APERTURES_NEW: zero count requests the node count only.
+	var query struct {
+		Ptr        uint64
+		Count, Pad uint32
+	}
+	if _, _, e := unix.Syscall(unix.SYS_IOCTL, f.Fd(), 0xc0004b14|unsafe.Sizeof(query)<<16, uintptr(unsafe.Pointer(&query))); e != 0 {
+		log.Fatal("KCD topology: ", e)
+	}
+	fmt.Printf("KCD version=%d.%d processNodes=%d\n", version.Major, version.Minor, query.Count)
+	if query.Count == 0 {
+		log.Fatal("KCD has no GPU for this process")
 	}
 }
