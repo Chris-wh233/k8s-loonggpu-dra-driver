@@ -3,9 +3,11 @@ package loonggpu
 import (
 	"fmt"
 	"golang.org/x/sys/unix"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -15,10 +17,9 @@ type Node struct {
 	Major, Minor uint32
 }
 type GPU struct {
-	DriverVersionSource                                                    string
-	Name, BDF, Product, DeviceID, DRMDeviceID, MemorySource, DriverVersion string
-	Memory, ALU32, ALU64, NUMA, SIMD, CU                                   int64
-	Card, Render, KCD                                                      Node
+	Name, BDF, Product, DeviceID, DriverVersion string
+	Memory, NUMA, SIMD, CU                      int64
+	Card, Render, KCD                           Node
 }
 type Inventory struct {
 	Devices  []GPU
@@ -54,7 +55,6 @@ func (s Scanner) node(path, sys string) (Node, error) {
 	return n, nil
 }
 
-var renderRE = regexp.MustCompile("^renderD[0-9]+$")
 var cardRE = regexp.MustCompile("^card[0-9]+$")
 var bdfRE = regexp.MustCompile("^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}[.][0-7]$")
 var idRE = regexp.MustCompile("^0x[0-9a-f]{4}$")
@@ -90,11 +90,11 @@ func (s Scanner) drm(render string) (GPU, error) {
 	}
 	g.BDF = filepath.Base(parent)
 	g.Name = "gpu-" + strings.NewReplacer(":", "-", ".", "-").Replace(g.BDF)
-	g.DRMDeviceID = read(parent + "/device")
+
 	p := properties(parent+"/gpu_info", ":")
 	g.Product = p["GPU family"]
 	g.DeviceID = strings.ToLower(p["Device ID"])
-	if !bdfRE.MatchString(g.BDF) || !idRE.MatchString(g.DeviceID) || !idRE.MatchString(g.DRMDeviceID) || g.Product == "" || g.Product == "NO_GPU" {
+	if !bdfRE.MatchString(g.BDF) || !idRE.MatchString(g.DeviceID) || g.Product == "" || g.Product == "NO_GPU" {
 		return g, fmt.Errorf("invalid GPU identity at %s", parent)
 	}
 	entries, err := os.ReadDir(parent + "/drm")
@@ -109,7 +109,7 @@ func (s Scanner) drm(render string) (GPU, error) {
 			}
 			card = e.Name()
 		}
-		if renderRE.MatchString(e.Name()) && e.Name() != render {
+		if strings.HasPrefix(e.Name(), "renderD") && e.Name() != render {
 			return g, fmt.Errorf("multiple renders")
 		}
 	}
@@ -125,69 +125,55 @@ func (s Scanner) drm(render string) (GPU, error) {
 		return g, err
 	}
 	g.NUMA = number(read(parent + "/numa_node"))
-	g.ALU32 = number(p["GPU ALU32"])
-	g.ALU64 = number(p["GPU ALU64"])
 	f := strings.Fields(p["VRAM size"])
 	if len(f) >= 2 && f[1] == "MB" {
 		if m := number(f[0]); m > 0 && m < 1<<43 {
 			g.Memory = m << 20
-			g.MemorySource = "gpu_info"
-			if strings.HasSuffix(p["VRAM size"], "*") {
-				g.MemorySource = "vbios"
-			}
 		}
 	}
 	return g, nil
 }
+
+// Enumerate the compute topology first. A DRM-only device never enters
+// the inventory, even if KCD is unavailable or changes during discovery.
 func (s Scanner) Discover() (Inventory, error) {
-	var out Inventory
-	entries, err := os.ReadDir(s.Sys + "/class/drm")
-	if err != nil {
-		return out, err
-	}
-	for _, e := range entries {
-		if !renderRE.MatchString(e.Name()) {
-			continue
-		}
-		g, err := s.drm(e.Name())
-		if err != nil {
-			out.Warnings = append(out.Warnings, e.Name()+": "+err.Error())
-			continue
-		}
-		out.Devices = append(out.Devices, g)
-	}
-	if len(out.Devices) > 0 {
-		version, source := driverVersion(s.Sys, s.DKMS)
-		for i := range out.Devices {
-			out.Devices[i].DriverVersion = version
-			out.Devices[i].DriverVersionSource = source
-		}
-	}
+	empty := Inventory{Devices: []GPU{}}
 	root := s.Sys + "/class/kcd/kcd"
 	kcd, err := s.node("kcd", root)
-	if err == nil {
-		for range 3 {
-			before := read(root + "/topology/generation_id")
-			if before == "" {
-				break
-			}
-			next := Inventory{Devices: append([]GPU(nil), out.Devices...), Warnings: append([]string(nil), out.Warnings...)}
-			err = next.topology(root+"/topology/nodes", kcd)
-			if err != nil {
-				break
-			}
-			if before == read(root+"/topology/generation_id") {
-				return next, nil
+	if err != nil {
+		empty.Warnings = []string{"KCD unavailable: " + err.Error()}
+		return empty, nil
+	}
+	for range 3 {
+		before := read(root + "/topology/generation_id")
+		if number(before) < 0 {
+			break
+		}
+		out, err := s.topology(root+"/topology/nodes", kcd)
+		if err != nil {
+			empty.Warnings = []string{err.Error()}
+			return empty, nil
+		}
+		if before != read(root+"/topology/generation_id") {
+			continue
+		}
+		if len(out.Devices) > 0 {
+			version, _ := driverVersion(s.Sys, s.DKMS)
+			for i := range out.Devices {
+				out.Devices[i].DriverVersion = version
 			}
 		}
+		return out, nil
 	}
-	out.Warnings = append(out.Warnings, fmt.Sprintf("KCD unavailable or unstable (%v)", err))
-	return out, nil
+	empty.Warnings = []string{"missing or unstable KCD generation"}
+	return empty, nil
 }
-func (out *Inventory) topology(root string, kcd Node) error {
+
+func (s Scanner) topology(root string, kcd Node) (Inventory, error) {
+	out := Inventory{Devices: []GPU{}}
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return err
+		return out, err
 	}
 	matches := map[int64][]string{}
 	for _, e := range entries {
@@ -196,17 +182,25 @@ func (out *Inventory) topology(root string, kcd Node) error {
 			continue
 		}
 		minor := number(properties(dir+"/properties", " ")["drm_render_minor"])
-		matches[minor] = append(matches[minor], dir)
+		if minor >= 0 {
+			matches[minor] = append(matches[minor], dir)
+		}
 	}
-	for i := range out.Devices {
-		g := &out.Devices[i]
-		dirs := matches[int64(g.Render.Minor)]
-		if len(dirs) == 0 {
+	for _, minor := range slices.Sorted(maps.Keys(matches)) {
+		dirs := matches[minor]
+		render := fmt.Sprintf("renderD%d", minor)
+		if len(dirs) != 1 {
+			out.Warnings = append(out.Warnings, render+": ambiguous KCD identity")
+			continue
+		}
+		g, err := s.drm(render)
+		if err != nil {
+			out.Warnings = append(out.Warnings, render+": "+err.Error())
 			continue
 		}
 		p := properties(dirs[0]+"/properties", " ")
-		if len(dirs) != 1 || number(p["vendor_id"]) != 20 || fmt.Sprintf("0x%04x", number(p["device_id"])) != g.DeviceID {
-			out.Warnings = append(out.Warnings, g.Name+": conflicting KCD identity")
+		if int64(g.Render.Minor) != minor || number(p["drm_render_minor"]) != minor || number(p["vendor_id"]) != 20 || fmt.Sprintf("0x%04x", number(p["device_id"])) != g.DeviceID {
+			out.Warnings = append(out.Warnings, render+": conflicting KCD identity")
 			continue
 		}
 		g.KCD = kcd
@@ -234,8 +228,9 @@ func (out *Inventory) topology(root string, kcd Node) error {
 				out.Warnings = append(out.Warnings, g.Name+": KCD memory differs from gpu_info")
 			}
 			g.Memory = total
-			g.MemorySource = "kcd"
+
 		}
+		out.Devices = append(out.Devices, g)
 	}
-	return nil
+	return out, nil
 }

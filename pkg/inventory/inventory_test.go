@@ -7,7 +7,7 @@ import (
 
 func TestDevices(t *testing.T) {
 	ds := Devices([]loonggpu.GPU{{Name: "b", KCD: loonggpu.Node{Path: "/dev/kcd"}, CU: 8}, {Name: "a", NUMA: -1}})
-	if ds[0].Name != "a" || *ds[0].Attributes["kcd"].BoolValue || !*ds[1].Attributes["kcd"].BoolValue {
+	if ds[0].Name != "a" {
 		t.Fatal(ds)
 	}
 	if _, ok := ds[0].Attributes["numaNode"]; ok {

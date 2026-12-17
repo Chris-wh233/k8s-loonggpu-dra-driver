@@ -14,8 +14,8 @@ import (
 func Devices(gpus []loonggpu.GPU) []r.Device {
 	devices := make([]r.Device, 0, len(gpus))
 	for _, g := range gpus {
-		a := map[r.QualifiedName]r.DeviceAttribute{"kcd": {BoolValue: ptr.To(g.KCD.Path != "")}}
-		for key, val := range map[r.QualifiedName]string{"type": "loonggpu", "productName": g.Product, "deviceID": g.DeviceID, "drmDeviceID": g.DRMDeviceID, "memorySource": g.MemorySource, "driverVersionFull": g.DriverVersion, "driverVersionSource": g.DriverVersionSource} {
+		a := map[r.QualifiedName]r.DeviceAttribute{}
+		for key, val := range map[r.QualifiedName]string{"type": "loonggpu", "productName": g.Product, "deviceID": g.DeviceID, "driverVersionFull": g.DriverVersion} {
 			if val != "" && len(val) <= 64 {
 				a[key] = r.DeviceAttribute{StringValue: ptr.To(val)}
 			}
@@ -23,7 +23,7 @@ func Devices(gpus []loonggpu.GPU) []r.Device {
 		if v, e := version.ParseSemantic(g.DriverVersion); e == nil && len(v.String()) <= 64 {
 			a["driverVersion"] = r.DeviceAttribute{VersionValue: ptr.To(v.String())}
 		}
-		for key, val := range map[r.QualifiedName]int64{"numaNode": g.NUMA, "alu32": g.ALU32, "alu64": g.ALU64} {
+		for key, val := range map[r.QualifiedName]int64{"numaNode": g.NUMA} {
 			if val >= 0 {
 				a[key] = r.DeviceAttribute{IntValue: ptr.To(val)}
 			}
