@@ -56,14 +56,12 @@ var Decoder runtime.Decoder
 
 // GpuConfig holds the set of parameters for configuring a GPU.
 type GpuConfig struct {
-	Access          string `json:"access,omitempty"`
 	metav1.TypeMeta `json:",inline"`
 }
 
 // DefaultGpuConfig provides the default GPU configuration.
 func DefaultGpuConfig() *GpuConfig {
 	return &GpuConfig{
-		Access: Graphics,
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: GroupName + "/" + Version,
 			Kind:       GpuConfigKind,
@@ -105,27 +103,11 @@ func init() {
 	)
 }
 
-// Validate accepts both partial class settings and the resolved configuration.
+// Validate reserves a hook for future configuration fields. The decoder
+// already enforces the registered GVK and rejects unknown parameters.
 func (c *GpuConfig) Validate() error {
 	if c == nil {
 		return fmt.Errorf("nil GpuConfig")
-	}
-	switch c.Access {
-	case "", Graphics, Compute:
-		return nil
-	default:
-		return fmt.Errorf("invalid access %q", c.Access)
-	}
-}
-
-// ValidateClaim is shared by the webhook and the node. Only the administrator
-// may grant compute. A claim can inherit that grant or narrow it to graphics.
-func (c *GpuConfig) ValidateClaim() error {
-	if err := c.Validate(); err != nil {
-		return err
-	}
-	if c.Access == Compute {
-		return fmt.Errorf("compute access must be granted by DeviceClass")
 	}
 	return nil
 }

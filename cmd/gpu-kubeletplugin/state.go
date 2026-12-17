@@ -19,9 +19,12 @@ import (
 )
 
 type Allocation struct {
-	DeviceName, Access, Product, DeviceID string
-	Requests                              []string
-	Card, Render, KCD                     loonggpu.Node
+	DeviceName string
+	// Preserve the v0.3 JSON field order for checkpoint checksum verification.
+	LegacyAccess      string `json:"Access,omitempty"`
+	Product, DeviceID string
+	Requests          []string
+	Card, Render, KCD loonggpu.Node
 }
 type PreparedClaims map[string][]Allocation
 type PreparedDevice struct {
@@ -99,29 +102,21 @@ func (s *DeviceState) load() (*Checkpoint, error) {
 	}
 	return cp, nil
 }
-func allocation(g loonggpu.GPU, access string) (Allocation, error) {
-	a := Allocation{DeviceName: g.Name, Access: access, Product: g.Product, DeviceID: g.DeviceID, Card: g.Card, Render: g.Render}
-	if access == api.Compute {
-		if g.Product != "LG210" || g.KCD.Path == "" {
-			return a, fmt.Errorf("%s lacks LG210 compute access", g.Name)
-		}
-		a.KCD = g.KCD
-	} else if access != api.Graphics {
-		return a, fmt.Errorf("unknown access %q", access)
-	}
-	return a, nil
-}
-func find(gpus []loonggpu.GPU, name, access string) (Allocation, error) {
+func find(gpus []loonggpu.GPU, name string) (Allocation, error) {
 	for _, g := range gpus {
-		if g.Name == name {
-			return allocation(g, access)
+		if g.Name != name {
+			continue
 		}
+		if g.Card.Path == "" || g.Render.Path == "" || g.KCD.Path == "" {
+			return Allocation{}, fmt.Errorf("incomplete DRM/KCD device %s", name)
+		}
+		return Allocation{DeviceName: g.Name, Product: g.Product, DeviceID: g.DeviceID, Card: g.Card, Render: g.Render, KCD: g.KCD}, nil
 	}
 	return Allocation{}, fmt.Errorf("device %s not found", name)
 }
 func validate(list []Allocation, gpus []loonggpu.GPU) error {
 	for _, a := range list {
-		current, err := find(gpus, a.DeviceName, a.Access)
+		current, err := find(gpus, a.DeviceName)
 		if err != nil {
 			return err
 		}
@@ -165,11 +160,10 @@ func (s *DeviceState) Prepare(claim *r.ResourceClaim) ([]kubeletplugin.Device, e
 			if result.Pool != s.pool || result.Request == "" {
 				return nil, fmt.Errorf("invalid pool or request for %s", result.Device)
 			}
-			cfg, err := api.ResolveConfig(devices.Config, result.Request)
-			if err != nil {
+			if _, err := api.ResolveConfig(devices.Config, result.Request); err != nil {
 				return nil, err
 			}
-			a, err := find(s.allocatable, result.Device, cfg.Access)
+			a, err := find(s.allocatable, result.Device)
 			if err != nil {
 				return nil, err
 			}
@@ -177,9 +171,6 @@ func (s *DeviceState) Prepare(claim *r.ResourceClaim) ([]kubeletplugin.Device, e
 			if i < 0 {
 				i = len(list)
 				list = append(list, a)
-			}
-			if list[i].Access != cfg.Access {
-				return nil, fmt.Errorf("mixed access for %s", result.Device)
 			}
 			if !slices.Contains(list[i].Requests, result.Request) {
 				list[i].Requests = append(list[i].Requests, result.Request)

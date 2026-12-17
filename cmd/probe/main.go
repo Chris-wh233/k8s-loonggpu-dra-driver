@@ -45,16 +45,12 @@ func main() {
 		f.Close()
 	}
 	k, err := os.OpenFile("/dev/kcd", os.O_RDWR, 0)
-	if err == nil {
-		probeKCD(k)
-		k.Close()
-	} else if !os.IsNotExist(err) {
+	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("kcd=%t\n", err == nil)
-	if len(os.Args) > 1 && ((os.Args[1] == "compute") != (err == nil)) {
-		log.Fatal("unexpected KCD access")
-	}
+	probeKCD(k)
+	k.Close()
+	fmt.Println("kcd=true")
 	fmt.Println("PASS")
 	if os.Getenv("HOLD") == "true" {
 		time.Sleep(time.Hour)

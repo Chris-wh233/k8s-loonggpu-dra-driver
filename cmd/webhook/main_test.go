@@ -132,7 +132,7 @@ func TestV1ConfigAdmission(t *testing.T) {
 			req.Resource.Resource = resource
 			req.Object.Raw = raw
 			response := admitResourceClaimParameters(admissionv1.AdmissionReview{Request: req})
-			assert.Equal(t, access == "" || access == "graphics", response.Allowed, "%s: %v", kind, response.Result)
+			assert.Equal(t, access == "", response.Allowed, "%s: %v", kind, response.Result)
 		}
 	}
 }

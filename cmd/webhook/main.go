@@ -293,7 +293,7 @@ func admitResourceClaimParameters(ar admissionv1.AdmissionReview) *admissionv1.A
 			errs = append(errs, fmt.Errorf("expected v1alpha1.GpuConfig at %s but got: %T", fieldPath, decodedConfig))
 			continue
 		}
-		err = gpuConfig.ValidateClaim()
+		err = gpuConfig.Validate()
 		if err != nil {
 			errs = append(errs, fmt.Errorf("object at %s is invalid: %w", fieldPath, err))
 		}

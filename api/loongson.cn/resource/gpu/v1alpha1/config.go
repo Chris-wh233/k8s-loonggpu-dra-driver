@@ -11,23 +11,10 @@ import (
 	"loongson.cn/k8s-loonggpu-dra-driver/pkg/consts"
 )
 
-const (
-	Compute  = "compute"
-	Graphics = "graphics"
-)
-
-// apply overlays explicitly supplied fields. Do not normalize partial
-// configurations before merging: omitted fields inherit lower-priority values.
-func (c *GpuConfig) apply(overlay *GpuConfig) {
-	if overlay.Access != "" {
-		c.Access = overlay.Access
-	}
-}
-
-// ResolveConfig resolves one allocation result. Keep the two sources separate:
-// the scheduler may interleave them. Within a source the last set value wins.
+// ResolveConfig uses the last matching claim config, then the last class
+// config, then the driver default. Validate every applicable config.
 func ResolveConfig(configs []r.DeviceAllocationConfiguration, request string) (*GpuConfig, error) {
-	var class, claim GpuConfig
+	var class, claim *GpuConfig
 	main, _, _ := strings.Cut(request, "/")
 	for i, c := range configs {
 		if c.Opaque == nil || c.Opaque.Driver != consts.DriverName {
@@ -44,24 +31,25 @@ func ResolveConfig(configs []r.DeviceAllocationConfiguration, request string) (*
 		if !ok {
 			return nil, fmt.Errorf("unexpected config %T", obj)
 		}
+		if err := cfg.Validate(); err != nil {
+			return nil, err
+		}
 		switch c.Source {
 		case r.AllocationConfigSourceClass:
-			if err := cfg.Validate(); err != nil {
-				return nil, fmt.Errorf("class config[%d]: %w", i, err)
-			}
-			class.apply(cfg)
+			class = cfg
 		case r.AllocationConfigSourceClaim:
-			if err := cfg.ValidateClaim(); err != nil {
-				return nil, fmt.Errorf("claim config[%d]: %w", i, err)
-			}
-			claim.apply(cfg)
+			claim = cfg
 		default:
 			return nil, fmt.Errorf("unknown config source %q", c.Source)
 		}
 	}
-	result := DefaultGpuConfig()
-	result.apply(&class)
-	result.apply(&claim)
+	result := claim
+	if result == nil {
+		result = class
+	}
+	if result == nil {
+		result = DefaultGpuConfig()
+	}
 	if err := result.Normalize(); err != nil {
 		return nil, err
 	}
