@@ -165,11 +165,11 @@ func (s *DeviceState) Prepare(claim *r.ResourceClaim) ([]kubeletplugin.Device, e
 			if result.Pool != s.pool || result.Request == "" {
 				return nil, fmt.Errorf("invalid pool or request for %s", result.Device)
 			}
-			access, err := api.AccessFor(devices.Config, result.Request)
+			cfg, err := api.ResolveConfig(devices.Config, result.Request)
 			if err != nil {
 				return nil, err
 			}
-			a, err := find(s.allocatable, result.Device, access)
+			a, err := find(s.allocatable, result.Device, cfg.Access)
 			if err != nil {
 				return nil, err
 			}
@@ -178,7 +178,7 @@ func (s *DeviceState) Prepare(claim *r.ResourceClaim) ([]kubeletplugin.Device, e
 				i = len(list)
 				list = append(list, a)
 			}
-			if list[i].Access != access {
+			if list[i].Access != cfg.Access {
 				return nil, fmt.Errorf("mixed access for %s", result.Device)
 			}
 			if !slices.Contains(list[i].Requests, result.Request) {

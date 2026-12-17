@@ -35,7 +35,7 @@ kubectl logs loonggpu-mixed --all-containers --prefix
 kubectl delete -f example/mixed.yaml
 ```
 
-可选准入服务默认关闭。准备域名为 loonggpu-webhook.<命名空间>.svc 的 TLS 证书和密钥，创建对应 Secret，设置 webhook.enabled=true、webhook.secret 和 webhook.caBundle（PEM CA 的 base64 文本）。准入规则仅匹配本驱动的 Claim 和 Template 配置。access 只能由 DeviceClass 设置。节点会独立校验。
+可选准入服务默认关闭。准备域名为 loonggpu-webhook.<命名空间>.svc 的 TLS 证书和密钥，创建对应 Secret，设置 webhook.enabled=true、webhook.secret 和 webhook.caBundle（PEM CA 的 base64 文本）。准入规则仅匹配本驱动的 Claim 和 Template 配置。只有 DeviceClass 可授予 compute，Claim 可收窄为 graphics。节点会独立校验。
 
 仅宿主机联调时可用以下命令替代 DaemonSet。待进程运行后从另一终端创建 chart/templates/deviceclasses.yaml。不可同时启动两种模式。
 
@@ -54,3 +54,9 @@ sudo ./bin/gpu-kubeletplugin --node-name=zhaixiaojuan-pc --kubeconfig="$HOME/.ku
 ## 自定义 DeviceClass
 
 仅包含选择器的类可直接使用。没有匹配的 access 时默认按 graphics 注入 DRM 节点，即使选中 LG210 也不授予 KCD。内置 gpu.loongson.cn 仍显式授予 compute。见 example/selector-only.yaml。
+
+### 配置优先级
+
+插件按请求合并默认值、DeviceClass、ResourceClaim（含模板生成的 Claim），后者优先。仅处理当前驱动和对应请求的配置。未指定 requests 时适用于全部请求，主请求名也匹配其 firstAvailable 子请求。同一来源后出现的非空字段优先，省略字段或空字符串继承已有值。每条匹配的配置均须通过严格解码与校验。
+
+当前仅有 access 字段。Claim 省略 access 即继承类设置，指定 graphics 可关闭 KCD，显式声明 compute 会被 Webhook 和节点端拒绝。配置只改变设备注入，调度候选仍由类和请求的选择器决定。example/claim-graphics.yaml 演示选用计算类再收窄访问权限。

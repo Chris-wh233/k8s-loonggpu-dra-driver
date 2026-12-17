@@ -1,0 +1,37 @@
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: claim-graphics
+spec:
+  spec:
+    devices:
+      requests:
+      - name: gpu
+        exactly:
+          deviceClassName: gpu.loongson.cn
+          count: 1
+      config:
+      - requests: [gpu]
+        opaque:
+          driver: gpu.loongson.cn
+          parameters:
+            apiVersion: gpu.resource.loongson.cn/v1alpha1
+            kind: GpuConfig
+            access: graphics
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: claim-graphics
+spec:
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimTemplateName: claim-graphics
+  containers:
+  - name: probe
+    image: localhost/loonggpu-dra:dev
+    command: ["/probe", "graphics"]
+    resources:
+      claims:
+      - name: gpu

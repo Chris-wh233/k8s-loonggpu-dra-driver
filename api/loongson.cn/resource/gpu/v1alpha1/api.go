@@ -105,11 +105,27 @@ func init() {
 	)
 }
 
-// Validate checks configuration supplied by a claim or claim template.
-// Access is controlled exclusively by the administrator's DeviceClass.
+// Validate accepts both partial class settings and the resolved configuration.
 func (c *GpuConfig) Validate() error {
-	if c == nil || c.Access != "" {
-		return fmt.Errorf("access must be configured by DeviceClass")
+	if c == nil {
+		return fmt.Errorf("nil GpuConfig")
+	}
+	switch c.Access {
+	case "", Graphics, Compute:
+		return nil
+	default:
+		return fmt.Errorf("invalid access %q", c.Access)
+	}
+}
+
+// ValidateClaim is shared by the webhook and the node. Only the administrator
+// may grant compute. A claim can inherit that grant or narrow it to graphics.
+func (c *GpuConfig) ValidateClaim() error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	if c.Access == Compute {
+		return fmt.Errorf("compute access must be granted by DeviceClass")
 	}
 	return nil
 }

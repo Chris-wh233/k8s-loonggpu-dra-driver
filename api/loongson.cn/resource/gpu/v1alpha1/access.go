@@ -2,11 +2,13 @@ package v1alpha1
 
 import (
 	"fmt"
-	r "k8s.io/api/resource/v1"
-	"k8s.io/apimachinery/pkg/runtime"
-	"loongson.cn/k8s-loonggpu-dra-driver/pkg/consts"
 	"slices"
 	"strings"
+
+	r "k8s.io/api/resource/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+
+	"loongson.cn/k8s-loonggpu-dra-driver/pkg/consts"
 )
 
 const (
@@ -14,10 +16,20 @@ const (
 	Graphics = "graphics"
 )
 
-func AccessFor(configs []r.DeviceAllocationConfiguration, request string) (string, error) {
-	var access string
+// apply overlays explicitly supplied fields. Do not normalize partial
+// configurations before merging: omitted fields inherit lower-priority values.
+func (c *GpuConfig) apply(overlay *GpuConfig) {
+	if overlay.Access != "" {
+		c.Access = overlay.Access
+	}
+}
+
+// ResolveConfig resolves one allocation result. Keep the two sources separate:
+// the scheduler may interleave them. Within a source the last set value wins.
+func ResolveConfig(configs []r.DeviceAllocationConfiguration, request string) (*GpuConfig, error) {
+	var class, claim GpuConfig
 	main, _, _ := strings.Cut(request, "/")
-	for _, c := range configs {
+	for i, c := range configs {
 		if c.Opaque == nil || c.Opaque.Driver != consts.DriverName {
 			continue
 		}
@@ -26,34 +38,32 @@ func AccessFor(configs []r.DeviceAllocationConfiguration, request string) (strin
 		}
 		obj, err := runtime.Decode(Decoder, c.Opaque.Parameters.Raw)
 		if err != nil {
-			return "", err
+			return nil, fmt.Errorf("request %s config[%d]: %w", request, i, err)
 		}
 		cfg, ok := obj.(*GpuConfig)
 		if !ok {
-			return "", fmt.Errorf("unexpected config %T", obj)
+			return nil, fmt.Errorf("unexpected config %T", obj)
 		}
 		switch c.Source {
-		case r.AllocationConfigSourceClaim:
-			if err := cfg.Validate(); err != nil {
-				return "", err
-			}
 		case r.AllocationConfigSourceClass:
-			if cfg.Access == "" {
-				continue
+			if err := cfg.Validate(); err != nil {
+				return nil, fmt.Errorf("class config[%d]: %w", i, err)
 			}
-			if cfg.Access != Compute && cfg.Access != Graphics {
-				return "", fmt.Errorf("invalid access %q", cfg.Access)
+			class.apply(cfg)
+		case r.AllocationConfigSourceClaim:
+			if err := cfg.ValidateClaim(); err != nil {
+				return nil, fmt.Errorf("claim config[%d]: %w", i, err)
 			}
-			if access != "" && access != cfg.Access {
-				return "", fmt.Errorf("conflicting access for %s", request)
-			}
-			access = cfg.Access
+			claim.apply(cfg)
 		default:
-			return "", fmt.Errorf("unknown config source %s", c.Source)
+			return nil, fmt.Errorf("unknown config source %q", c.Source)
 		}
 	}
-	if access == "" {
-		return DefaultGpuConfig().Access, nil
+	result := DefaultGpuConfig()
+	result.apply(&class)
+	result.apply(&claim)
+	if err := result.Normalize(); err != nil {
+		return nil, err
 	}
-	return access, nil
+	return result, result.Validate()
 }

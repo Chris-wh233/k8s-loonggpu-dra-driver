@@ -114,10 +114,10 @@ func TestResourceClaimValidatingWebhook(t *testing.T) {
 
 func TestV1ConfigAdmission(t *testing.T) {
 	for kind, resource := range map[string]string{"ResourceClaim": "resourceclaims", "ResourceClaimTemplate": "resourceclaimtemplates"} {
-		for _, override := range []bool{false, true} {
+		for _, access := range []string{"", "graphics", "compute", "unknown"} {
 			parameters := map[string]any{"apiVersion": "gpu.resource.loongson.cn/v1alpha1", "kind": "GpuConfig"}
-			if override {
-				parameters["access"] = "compute"
+			if access != "" {
+				parameters["access"] = access
 			}
 			config := map[string]any{"opaque": map[string]any{"driver": "gpu.loongson.cn", "parameters": parameters}}
 			spec := map[string]any{"devices": map[string]any{"config": []any{config}}}
@@ -132,7 +132,7 @@ func TestV1ConfigAdmission(t *testing.T) {
 			req.Resource.Resource = resource
 			req.Object.Raw = raw
 			response := admitResourceClaimParameters(admissionv1.AdmissionReview{Request: req})
-			assert.Equal(t, !override, response.Allowed, "%s: %v", kind, response.Result)
+			assert.Equal(t, access == "" || access == "graphics", response.Allowed, "%s: %v", kind, response.Result)
 		}
 	}
 }
