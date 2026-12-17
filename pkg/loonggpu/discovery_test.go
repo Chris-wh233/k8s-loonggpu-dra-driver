@@ -40,7 +40,7 @@ func TestDiscovery(t *testing.T) {
 	write(p+"/drm/renderD129/dev", "226:129")
 	write("/class/drm/renderD129/dev", "226:129")
 	link(p, "/class/drm/renderD129/device")
-	s := Scanner{root, "/dev", func(path string) (Node, error) {
+	s := Scanner{Sys: root, Dev: "/dev", inspect: func(path string) (Node, error) {
 		if path == "/dev/kcd" {
 			return Node{path, 237, 0}, nil
 		}

@@ -15,7 +15,7 @@ func Devices(gpus []loonggpu.GPU) []r.Device {
 	devices := make([]r.Device, 0, len(gpus))
 	for _, g := range gpus {
 		a := map[r.QualifiedName]r.DeviceAttribute{"kcd": {BoolValue: ptr.To(g.KCD.Path != "")}}
-		for key, val := range map[r.QualifiedName]string{"type": "loonggpu", "productName": g.Product, "deviceID": g.DeviceID, "drmDeviceID": g.DRMDeviceID, "memorySource": g.MemorySource, "driverVersionFull": g.DriverVersion} {
+		for key, val := range map[r.QualifiedName]string{"type": "loonggpu", "productName": g.Product, "deviceID": g.DeviceID, "drmDeviceID": g.DRMDeviceID, "memorySource": g.MemorySource, "driverVersionFull": g.DriverVersion, "driverVersionSource": g.DriverVersionSource} {
 			if val != "" && len(val) <= 64 {
 				a[key] = r.DeviceAttribute{StringValue: ptr.To(val)}
 			}

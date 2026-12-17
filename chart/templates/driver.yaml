@@ -68,11 +68,18 @@ spec:
           timeoutSeconds: 3
         volumeMounts:
         - {name: sys, mountPath: /sys, readOnly: true}
+        {{- if .Values.mountDKMS }}
+        - {name: dkms, mountPath: /var/lib/dkms/loonggpu, readOnly: true}
+        {{- end }}
         - {name: devices, mountPath: /dev, readOnly: true}
         - {name: registry, mountPath: /var/lib/kubelet/plugins_registry}
         - {name: state, mountPath: /var/lib/kubelet/plugins/gpu.loongson.cn}
         - {name: cdi, mountPath: /etc/cdi}
       volumes:
+      {{- if .Values.mountDKMS }}
+      - name: dkms
+        hostPath: {path: /var/lib/dkms/loonggpu, type: DirectoryOrCreate}
+      {{- end }}
       - name: sys
         hostPath: {path: /sys, type: Directory}
       - name: devices

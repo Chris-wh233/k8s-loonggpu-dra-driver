@@ -15,6 +15,7 @@ type Node struct {
 	Major, Minor uint32
 }
 type GPU struct {
+	DriverVersionSource                                                    string
 	Name, BDF, Product, DeviceID, DRMDeviceID, MemorySource, DriverVersion string
 	Memory, ALU32, ALU64, NUMA, SIMD, CU                                   int64
 	Card, Render, KCD                                                      Node
@@ -24,11 +25,13 @@ type Inventory struct {
 	Warnings []string
 }
 type Scanner struct {
-	Sys, Dev string
-	inspect  func(string) (Node, error)
+	Sys, Dev, DKMS string
+	inspect        func(string) (Node, error)
 }
 
-func Host() Scanner { return Scanner{"/sys", "/dev", statNode} }
+func Host() Scanner {
+	return Scanner{Sys: "/sys", Dev: "/dev", DKMS: "/var/lib/dkms/loonggpu", inspect: statNode}
+}
 func statNode(path string) (Node, error) {
 	var s unix.Stat_t
 	if err := unix.Stat(path, &s); err != nil {
@@ -124,7 +127,6 @@ func (s Scanner) drm(render string) (GPU, error) {
 	g.NUMA = number(read(parent + "/numa_node"))
 	g.ALU32 = number(p["GPU ALU32"])
 	g.ALU64 = number(p["GPU ALU64"])
-	g.DriverVersion = read(s.Sys + "/module/loonggpu/version")
 	f := strings.Fields(p["VRAM size"])
 	if len(f) >= 2 && f[1] == "MB" {
 		if m := number(f[0]); m > 0 && m < 1<<43 {
@@ -153,6 +155,13 @@ func (s Scanner) Discover() (Inventory, error) {
 			continue
 		}
 		out.Devices = append(out.Devices, g)
+	}
+	if len(out.Devices) > 0 {
+		version, source := driverVersion(s.Sys, s.DKMS)
+		for i := range out.Devices {
+			out.Devices[i].DriverVersion = version
+			out.Devices[i].DriverVersionSource = source
+		}
 	}
 	root := s.Sys + "/class/kcd/kcd"
 	kcd, err := s.node("kcd", root)

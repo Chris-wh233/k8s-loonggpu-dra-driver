@@ -98,3 +98,7 @@ kubectl -n loonggpu-test delete -f example/shared-pods.yaml
 ```
 
 核对两个容器报告相同 render 节点、KCD 可用，且同一 Claim 的 status.reservedFor 包含两个 Pod。共享不提供算力或显存配额。test/scheduling.py 依次执行容量、拓扑、单卡和共享用例，要求现场 LG100 对应 renderD128，LG210 对应 renderD129。
+
+## 驱动版本
+
+driverVersionFull 优先读取加载模块的 sysfs version。缺少该文件时，从 /var/lib/dkms/loonggpu 下寻找与已加载模块的 GNU Build ID 完全相同的 loonggpu.ko，仅采信唯一匹配的版本。driverVersionSource 为 sysfs 或 dkms-build-id。仅符合语义版本时附加 driverVersion。没有匹配、版本冲突或模块文件压缩时不猜测版本。Chart 0.3.0 默认只读挂载该 DKMS 目录（不存在时由 kubelet 创建目录），可用 --set mountDKMS=false 关闭。

@@ -7,3 +7,5 @@ webhook:
   enabled: false
   secret: loonggpu-webhook-tls
   caBundle: ""
+# Set to false on nodes without DKMS. Sysfs version detection stays enabled.
+mountDKMS: true
