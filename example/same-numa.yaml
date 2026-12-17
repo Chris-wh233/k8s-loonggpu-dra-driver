@@ -7,11 +7,11 @@ spec:
     requests:
     - name: g0
       exactly:
-        deviceClassName: graphics.gpu.loongson.cn
+        deviceClassName: gpu.loongson.cn
         count: 1
     - name: g1
       exactly:
-        deviceClassName: graphics.gpu.loongson.cn
+        deviceClassName: gpu.loongson.cn
         count: 1
     constraints:
     - matchAttribute: gpu.loongson.cn/numaNode
@@ -29,7 +29,7 @@ spec:
   containers:
   - name: probe
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "graphics"]
+    command: ["/probe"]
     resources:
       claims:
       - name: cards

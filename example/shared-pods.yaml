@@ -23,7 +23,7 @@ spec:
   containers:
   - name: probe
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "compute"]
+    command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}
     resources:
@@ -43,7 +43,7 @@ spec:
   containers:
   - name: probe
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "compute"]
+    command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}
     resources:

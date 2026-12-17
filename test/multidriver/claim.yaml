@@ -30,6 +30,4 @@ spec:
         count: 1
         selectors:
         - cel:
-            expression: >-
-              device.attributes['gpu.loongson.cn'].driverVersion.compareTo(semver('1.0.2')) >= 0 &&
-              device.capacity['gpu.loongson.cn'].computeUnits.compareTo(quantity('8')) >= 0
+            expression: "device.attributes['resource.kubernetes.io'].pciBusID == 'PCI_BDF'"

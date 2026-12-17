@@ -123,7 +123,7 @@ func check(mode string) {
 	if name != "gpu.loongson.cn" {
 		log.Fatal("missing LoongGPU CDI")
 	}
-	log.Fatal(syscall.Exec("/probe", []string{"probe", "compute"}, os.Environ()))
+	log.Fatal(syscall.Exec("/probe", []string{"probe"}, os.Environ()))
 }
 func main() {
 	if len(os.Args) == 2 {

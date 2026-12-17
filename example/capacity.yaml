@@ -8,7 +8,7 @@ spec:
       requests:
       - name: gpu
         exactly:
-          deviceClassName: graphics.gpu.loongson.cn
+          deviceClassName: gpu.loongson.cn
           count: 1
           selectors:
           - cel:
@@ -32,7 +32,7 @@ spec:
   containers:
   - name: probe
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "graphics"]
+    command: ["/probe"]
     resources:
       claims:
       - name: gpu

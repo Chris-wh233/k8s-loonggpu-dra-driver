@@ -7,7 +7,11 @@ container=k8s-loonggpu-dra-driver
 ns="lg-peer-$$"
 unit="loonggpu-peer-$$"
 peer=peer.dra.example.com
-device=gpu-0000-08-00-0
+read -r device bdf < <(bin/discover | python3 -c '
+import sys,json
+cards=json.load(sys.stdin)["Devices"]
+if not cards: raise SystemExit("no KCD GPU")
+print(cards[0]["Name"],cards[0]["BDF"])')
 dir=test/multidriver
 k(){ kubectl -n "$ns" "$@"; }
 if [[ $PWD != /home/chris/dev/k8s-loonggpu-dra-driver ]]; then
@@ -24,7 +28,8 @@ kubectl create namespace "$ns"
 cleanup(){
     set +e
     k delete -f "$dir/pod.yaml" --ignore-not-found
-    k delete -f "$dir/claim.yaml" --ignore-not-found
+    k delete resourceclaim two-drivers --ignore-not-found
+    kubectl delete deviceclass "$peer" --ignore-not-found
     slices=$(kubectl get resourceslices --field-selector="spec.driver=$peer,spec.nodeName=$node" -o name)
     sudo systemctl stop "$unit"
     for slice in $slices; do kubectl delete "$slice" --ignore-not-found; done
@@ -33,7 +38,7 @@ cleanup(){
 }
 trap cleanup EXIT
 sudo systemd-run --collect --unit="$unit" "$PWD/bin/peer" "$node" "$device" "$HOME/.kube/config"
-k create -f "$dir/claim.yaml"
+sed "s/PCI_BDF/$bdf/" "$dir/claim.yaml" | k create -f -
 k create -f "$dir/pod.yaml"
 k wait --for=condition=Ready pod/two-drivers --timeout=60s
 uid=$(k get resourceclaim two-drivers -o jsonpath='{.metadata.uid}')
@@ -49,7 +54,7 @@ for mode in both gpu peer; do
     echo "$logs"
     grep -qx PASS <<<"$logs"
     if [[ $mode != gpu ]];then grep -Fq "peer=\"$uid\"" <<<"$logs";fi
-    if [[ $mode != peer ]];then grep -q 'DRM deviceID=0x9a10 activeCU=8' <<<"$logs";fi
+    if [[ $mode != peer ]];then grep -qx 'kcd=true' <<<"$logs";fi
 done
 checkpoint=/var/lib/kubelet/plugins/gpu.loongson.cn/checkpoint.json
 sudo python3 - "$checkpoint" "$uid" <<'PY'

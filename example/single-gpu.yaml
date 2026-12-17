@@ -23,7 +23,7 @@ spec:
   containers:
   - name: probe
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "compute"]
+    command: ["/probe"]
     resources:
       claims:
       - name: gpu

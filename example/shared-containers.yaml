@@ -24,7 +24,7 @@ spec:
   containers:
   - name: first
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "compute"]
+    command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}
     resources:
@@ -32,7 +32,7 @@ spec:
       - name: gpu
   - name: second
     image: localhost/loonggpu-dra:dev
-    command: ["/probe", "compute"]
+    command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}
     resources:

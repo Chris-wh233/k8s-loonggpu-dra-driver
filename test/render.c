@@ -4,14 +4,18 @@
 #include <GLES2/gl2.h>
 #include <gbm.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "%s failed (EGL %#x)\n", #x, eglGetError()); return 1; } } while (0)
-int main(int argc, char **argv) {
-    CHECK(argc == 2);
-    int fd = open(argv[1], O_RDWR | O_CLOEXEC);
+int main(void) {
+    glob_t nodes = {0};
+    CHECK(glob("/dev/dri/renderD[0-9]*", 0, NULL, &nodes) == 0);
+    CHECK(nodes.gl_pathc == 1);
+    const char *path = nodes.gl_pathv[0];
+    int fd = open(path, O_RDWR | O_CLOEXEC);
     CHECK(fd >= 0);
     struct gbm_device *dev = gbm_create_device(fd);
     CHECK(dev);
@@ -26,7 +30,7 @@ int main(int argc, char **argv) {
     CHECK(ctx && eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx));
     const char *renderer = (const char *)glGetString(GL_RENDERER);
     CHECK(renderer);
-    printf("%s renderer=%s\n", argv[1], renderer);
+    printf("%s renderer=%s\n", path, renderer);
     CHECK(!strstr(renderer, "llvmpipe") && !strstr(renderer, "softpipe"));
     GLuint fb, rb;
     glGenFramebuffers(1, &fb);
@@ -50,5 +54,6 @@ int main(int argc, char **argv) {
     eglTerminate(d);
     gbm_device_destroy(dev);
     close(fd);
+    globfree(&nodes);
     return 0;
 }
