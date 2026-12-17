@@ -50,3 +50,7 @@ sudo ./bin/gpu-kubeletplugin --node-name=zhaixiaojuan-pc --kubeconfig="$HOME/.ku
 - test/render.yaml 为目标机专用，依赖现场路径、组号、render 编号和匹配的宿主机用户态库。先在宿主机仓库根执行 bash test/build-render.sh，脚本将开发头和链接库送入容器编译。再执行 kubectl create -f test/render.yaml，查看 kubectl logs loonggpu-render --all-containers --prefix。两容器共享双卡 Claim，均应读回 RGBA=255,0,255,255。
 - 设备变化后重启插件重新扫描。每次 Prepare 校验设备身份。只有在所有消费者和测试 Claim 删除、专用 CDI 文件和 checkpoint 条目已清空后再卸载。使用对应的 kubectl delete -f 和 helm uninstall loonggpu -n loonggpu-system，检查遗留的本驱动 ResourceSlice。
 - 已在 Kubernetes 1.37.0、containerd 2.1.4、Loongnix 25 和 loonggpu 1.0.2 源码环境完成实机验证。计算探针验证 KCD 版本与进程节点数，尚未运行用户态计算内核。
+
+## 自定义 DeviceClass
+
+仅包含选择器的类可直接使用。没有匹配的 access 时默认按 graphics 注入 DRM 节点，即使选中 LG210 也不授予 KCD。内置 gpu.loongson.cn 仍显式授予 compute。见 example/selector-only.yaml。

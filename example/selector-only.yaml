@@ -1,0 +1,38 @@
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: selector-only.gpu.loongson.cn
+spec:
+  selectors:
+  - cel:
+      expression: "device.driver == 'gpu.loongson.cn' && device.attributes['gpu.loongson.cn'].productName == 'LG210'"
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: selector-only
+spec:
+  spec:
+    devices:
+      requests:
+      - name: gpu
+        exactly:
+          deviceClassName: selector-only.gpu.loongson.cn
+          count: 1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: selector-only
+spec:
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimTemplateName: selector-only
+  containers:
+  - name: probe
+    image: localhost/loonggpu-dra:dev
+    command: ["/probe", "graphics"]
+    resources:
+      claims:
+      - name: gpu

@@ -38,6 +38,9 @@ func AccessFor(configs []r.DeviceAllocationConfiguration, request string) (strin
 				return "", err
 			}
 		case r.AllocationConfigSourceClass:
+			if cfg.Access == "" {
+				continue
+			}
 			if cfg.Access != Compute && cfg.Access != Graphics {
 				return "", fmt.Errorf("invalid access %q", cfg.Access)
 			}
@@ -50,7 +53,7 @@ func AccessFor(configs []r.DeviceAllocationConfiguration, request string) (strin
 		}
 	}
 	if access == "" {
-		return "", fmt.Errorf("missing DeviceClass access for %s", request)
+		return DefaultGpuConfig().Access, nil
 	}
 	return access, nil
 }

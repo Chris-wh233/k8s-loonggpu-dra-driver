@@ -63,6 +63,7 @@ type GpuConfig struct {
 // DefaultGpuConfig provides the default GPU configuration.
 func DefaultGpuConfig() *GpuConfig {
 	return &GpuConfig{
+		Access: Graphics,
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: GroupName + "/" + Version,
 			Kind:       GpuConfigKind,
