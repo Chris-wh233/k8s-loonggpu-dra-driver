@@ -72,3 +72,29 @@ example/capacity.yaml 通过图形类在两张整卡中筛选至少 32 GiB 显�
 ## 两张整卡的拓扑约束
 
 example/same-numa.yaml 与 example/same-pcie.yaml 均使用独立 Claim 的两个请求，通过 constraints.matchAttribute 要求 NUMA 节点或 PCIe 根相同。两者使用图形类以允许 LG100、LG210 同时参与。不同于指定固定属性值，这些约束支持任意相同值。此节点只有两张整卡，参考版四卡 NUMA 示例相应缩减为两卡。两个示例请逐个执行并删除。
+
+## 与参考版申请示例的对应关系
+
+以下清单在已安装 Chart 且已导入探针镜像的测试节点使用。每次只创建一个示例，确认结果后删除同一份清单，再运行下一个。共享示例中的探针打印 PASS 后保留一小时以验证并发访问，测试后可直接删除。
+
+| v1.0.1 示例 | 本仓库 example/ 下的文件 | 验证目标 |
+|---|---|---|
+| example.yaml | single-gpu.yaml | 模板申请一张 LG210，读取 KCD |
+| example-multiple-pod-share.yaml | shared-pods.yaml | 两个 Pod 同时引用同一个独立 Claim |
+| example-same-pod-multiple-containers-share.yaml | shared-containers.yaml | 单 Pod 两个容器引用同一个模板生成的 Claim |
+| example-numa-aligned-gpus.yaml | same-numa.yaml | 两张整卡位于同一 NUMA 节点 |
+| example-two-gpus-same-pcieroot.yaml | same-pcie.yaml | 两张整卡位于同一 PCIe 根 |
+| example-partitions-same-parent.yaml、example-partitions-distinct-parents.yaml | 不适用 | 现场驱动没有可独立分配的硬件分区 |
+
+以跨 Pod 共享为例，使用已有测试命名空间执行以下命令。
+
+```sh
+kubectl -n loonggpu-test create -f example/shared-pods.yaml
+kubectl -n loonggpu-test wait --for=condition=Ready pod/lg-shared-first pod/lg-shared-second --timeout=45s
+kubectl -n loonggpu-test logs lg-shared-first
+kubectl -n loonggpu-test logs lg-shared-second
+kubectl -n loonggpu-test get resourceclaim lg-shared -o yaml
+kubectl -n loonggpu-test delete -f example/shared-pods.yaml
+```
+
+核对两个容器报告相同 render 节点、KCD 可用，且同一 Claim 的 status.reservedFor 包含两个 Pod。共享不提供算力或显存配额。test/scheduling.py 依次执行容量、拓扑、单卡和共享用例，要求现场 LG100 对应 renderD128，LG210 对应 renderD129。

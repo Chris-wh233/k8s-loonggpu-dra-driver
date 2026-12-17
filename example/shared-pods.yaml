@@ -1,0 +1,51 @@
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: lg-shared
+spec:
+  devices:
+    requests:
+    - name: gpu
+      exactly:
+        deviceClassName: gpu.loongson.cn
+        count: 1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lg-shared-first
+spec:
+  terminationGracePeriodSeconds: 1
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimName: lg-shared
+  containers:
+  - name: probe
+    image: localhost/loonggpu-dra:dev
+    command: ["/probe", "compute"]
+    env:
+    - {name: HOLD, value: "true"}
+    resources:
+      claims:
+      - name: gpu
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lg-shared-second
+spec:
+  terminationGracePeriodSeconds: 1
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimName: lg-shared
+  containers:
+  - name: probe
+    image: localhost/loonggpu-dra:dev
+    command: ["/probe", "compute"]
+    env:
+    - {name: HOLD, value: "true"}
+    resources:
+      claims:
+      - name: gpu
