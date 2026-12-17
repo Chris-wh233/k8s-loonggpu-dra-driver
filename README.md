@@ -68,3 +68,7 @@ Chart 0.2.0 默认安装 admissionregistration.k8s.io/v1 ValidatingAdmissionPoli
 ## 按容量筛选
 
 example/capacity.yaml 通过图形类在两张整卡中筛选至少 32 GiB 显存、8 CU、32 SIMD 的卡。CEL 先判断字段是否存在，缺少计算拓扑的设备不会引发缺失字段错误。capacity 用于匹配整卡，不会划分显存或 CU。需要 KCD 时改用计算类。单机空闲时运行 python3 test/scheduling.py（依赖 PyYAML、kubectl、创建和删除临时命名空间的权限），按现场设备编号检查实际注入与调度拒绝。
+
+## 两张整卡的拓扑约束
+
+example/same-numa.yaml 与 example/same-pcie.yaml 均使用独立 Claim 的两个请求，通过 constraints.matchAttribute 要求 NUMA 节点或 PCIe 根相同。两者使用图形类以允许 LG100、LG210 同时参与。不同于指定固定属性值，这些约束支持任意相同值。此节点只有两张整卡，参考版四卡 NUMA 示例相应缩减为两卡。两个示例请逐个执行并删除。

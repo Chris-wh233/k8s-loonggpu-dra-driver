@@ -48,7 +48,7 @@ def check(label, docs, expected):
                 raise RuntimeError(f"{label} timed out: {status}")
         print("PASS", label, expected or "unschedulable", flush=True)
     finally:
-        kubectl("delete", "namespace", ns, "--wait=false")
+        kubectl("delete", "namespace", ns, "--timeout=90s")
 
 
 def capacity():
@@ -66,5 +66,17 @@ def capacity():
             check(f"{key} >= {threshold}", docs, expected)
 
 
+def topology():
+    both = {"/dev/dri/renderD128", "/dev/dri/renderD129"}
+    for name in ("same-numa", "same-pcie"):
+        check(name, example(name), both)
+    # The two cards share NUMA and PCIe root, but have different PCI addresses.
+    docs = example("same-pcie")
+    docs[0]["spec"]["devices"]["constraints"][0]["matchAttribute"] = (
+        "resource.kubernetes.io/pciBusID")
+    check("same PCI address", docs, None)
+
+
 if __name__ == "__main__":
     capacity()
+    topology()
