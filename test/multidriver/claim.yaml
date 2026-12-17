@@ -1,0 +1,35 @@
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: peer.dra.example.com
+spec:
+  selectors:
+  - cel:
+      expression: "device.driver == 'peer.dra.example.com'"
+  config:
+  - opaque:
+      driver: peer.dra.example.com
+      parameters:
+        apiVersion: peer.dra.example.com/v1
+        kind: PeerConfig
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: two-drivers
+spec:
+  devices:
+    requests:
+    - name: peer
+      exactly:
+        deviceClassName: peer.dra.example.com
+        count: 1
+    - name: gpu
+      exactly:
+        deviceClassName: gpu.loongson.cn
+        count: 1
+        selectors:
+        - cel:
+            expression: >-
+              device.attributes['gpu.loongson.cn'].driverVersion.compareTo(semver('1.0.2')) >= 0 &&
+              device.capacity['gpu.loongson.cn'].computeUnits.compareTo(quantity('8')) >= 0

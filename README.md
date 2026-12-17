@@ -106,3 +106,15 @@ driverVersionFull 优先读取加载模块的 sysfs version。缺少该文件时
 ## 图形与计算能力
 
 工作负载 /probe 通过 DRM_IOCTL_LOONGGPU_INFO 查询 activeCU。LG100（用户态 LG110、gsgpu）实测 1 CU，支持图形渲染，当前驱动未提供 KCD。LG210 实测 8 CU，与 KCD 的 32 SIMD、每 CU 4 SIMD 一致。DRM 读数用于诊断。只有 KCD 匹配的设备才会上报计算容量，避免将纯图形访问误判为通用计算。探针查询失败不影响其他检测。
+
+## 多驱动混合申请测试
+
+在目标单节点已部署本版 Chart 和镜像、LG210 空闲时，从宿主机仓库根运行以下命令。需要 docker、sudo、kubectl、systemd 和可供测试插件读取的 $HOME/.kube/config。
+
+```sh
+bash test/multidriver/run.sh zhaixiaojuan-pc
+```
+
+脚本在开发容器中构建 test/multidriver 下的独立测试驱动，以临时服务注册 peer.dra.example.com，发布与 LG210 同池同名的合成设备。仅在目标测试机运行，Pod 使用只读 hostPath 加载检测程序。测试驱动不打入交付镜像，不识别其他厂商硬件。
+
+一个 ResourceClaim 同时申请 LG210（版本至少 1.0.2、至少 8 CU）和合成设备。三个容器分别消费全部请求、仅 GPU 请求、仅合成请求。实测前两者可用 KCD，合成设备只给相应容器注入 Claim UID 标志。脚本核对分配、设备隔离、CDI 文件、checkpoint 与释放。它验证 Kubernetes 多驱动协作，未测试 AMD 或 NVIDIA 的实体卡及用户态库。

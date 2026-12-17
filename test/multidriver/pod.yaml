@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: two-drivers
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  resourceClaims:
+  - name: both
+    resourceClaimName: two-drivers
+  volumes:
+  - name: checker
+    hostPath:
+      path: /home/chris/dev/k8s-loonggpu-dra-driver/bin/peer
+      type: File
+  containers:
+  - name: both
+    image: localhost/loonggpu-dra:dev
+    command: ["/checker", "both"]
+    volumeMounts:
+    - {name: checker, mountPath: /checker, readOnly: true}
+    env:
+    - {name: HOLD, value: "true"}
+    resources:
+      claims:
+      - name: both
+  - name: gpu
+    image: localhost/loonggpu-dra:dev
+    command: ["/checker", "gpu"]
+    volumeMounts:
+    - {name: checker, mountPath: /checker, readOnly: true}
+    env:
+    - {name: HOLD, value: "true"}
+    resources:
+      claims:
+      - name: both
+        request: gpu
+  - name: peer
+    image: localhost/loonggpu-dra:dev
+    command: ["/checker", "peer"]
+    volumeMounts:
+    - {name: checker, mountPath: /checker, readOnly: true}
+    env:
+    - {name: HOLD, value: "true"}
+    resources:
+      claims:
+      - name: both
+        request: peer
