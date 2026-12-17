@@ -60,3 +60,7 @@ sudo ./bin/gpu-kubeletplugin --node-name=zhaixiaojuan-pc --kubeconfig="$HOME/.ku
 插件按请求合并默认值、DeviceClass、ResourceClaim（含模板生成的 Claim），后者优先。仅处理当前驱动和对应请求的配置。未指定 requests 时适用于全部请求，主请求名也匹配其 firstAvailable 子请求。同一来源后出现的非空字段优先，省略字段或空字符串继承已有值。每条匹配的配置均须通过严格解码与校验。
 
 当前仅有 access 字段。Claim 省略 access 即继承类设置，指定 graphics 可关闭 KCD，显式声明 compute 会被 Webhook 和节点端拒绝。配置只改变设备注入，调度候选仍由类和请求的选择器决定。example/claim-graphics.yaml 演示选用计算类再收窄访问权限。
+
+## ResourceSlice 准入策略
+
+Chart 0.2.0 默认安装 admissionregistration.k8s.io/v1 ValidatingAdmissionPolicy 和 Binding，独立于可选的 Claim Webhook。仅限制发布命名空间的 loonggpu-dra ServiceAccount。CREATE、UPDATE、DELETE 均要求 Pod 绑定令牌携带唯一节点名，且变更前后的切片都属于本节点和 gpu.loongson.cn。无节点身份时拒绝写入。宿主机模式使用的管理员 kubeconfig 不受此策略约束。部署后可运行 bash test/validate-slice-policy.sh loonggpu-system 验证，需具备创建临时 ServiceAccount 令牌的权限，切片写操作均使用服务端试运行。

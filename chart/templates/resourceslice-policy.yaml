@@ -1,0 +1,39 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: resourceslices.gpu.loongson.cn
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["resource.k8s.io"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE", "DELETE"]
+      resources: ["resourceslices"]
+  matchConditions:
+  - name: plugin-service-account
+    expression: "request.userInfo.username == 'system:serviceaccount:{{ .Release.Namespace }}:loonggpu-dra'"
+  variables:
+  - name: nodes
+    expression: "request.userInfo.extra[?'authentication.kubernetes.io/node-name'].orValue([])"
+  validations:
+  - expression: "size(variables.nodes) == 1 && variables.nodes[0] != ''"
+    message: "LoongGPU requires a Pod-bound ServiceAccount token with a node name"
+  - expression: >-
+      oldObject == null ||
+      (oldObject.spec.driver == 'gpu.loongson.cn' &&
+       has(oldObject.spec.nodeName) && oldObject.spec.nodeName in variables.nodes)
+    message: "LoongGPU cannot modify a ResourceSlice outside its node or driver"
+  - expression: >-
+      object == null ||
+      (object.spec.driver == 'gpu.loongson.cn' &&
+       has(object.spec.nodeName) && object.spec.nodeName in variables.nodes)
+    message: "LoongGPU may only publish its own ResourceSlices on its node"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: resourceslices.gpu.loongson.cn
+spec:
+  policyName: resourceslices.gpu.loongson.cn
+  validationActions: [Deny]
