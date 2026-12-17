@@ -64,3 +64,7 @@ sudo ./bin/gpu-kubeletplugin --node-name=zhaixiaojuan-pc --kubeconfig="$HOME/.ku
 ## ResourceSlice 准入策略
 
 Chart 0.2.0 默认安装 admissionregistration.k8s.io/v1 ValidatingAdmissionPolicy 和 Binding，独立于可选的 Claim Webhook。仅限制发布命名空间的 loonggpu-dra ServiceAccount。CREATE、UPDATE、DELETE 均要求 Pod 绑定令牌携带唯一节点名，且变更前后的切片都属于本节点和 gpu.loongson.cn。无节点身份时拒绝写入。宿主机模式使用的管理员 kubeconfig 不受此策略约束。部署后可运行 bash test/validate-slice-policy.sh loonggpu-system 验证，需具备创建临时 ServiceAccount 令牌的权限，切片写操作均使用服务端试运行。
+
+## 按容量筛选
+
+example/capacity.yaml 通过图形类在两张整卡中筛选至少 32 GiB 显存、8 CU、32 SIMD 的卡。CEL 先判断字段是否存在，缺少计算拓扑的设备不会引发缺失字段错误。capacity 用于匹配整卡，不会划分显存或 CU。需要 KCD 时改用计算类。单机空闲时运行 python3 test/scheduling.py（依赖 PyYAML、kubectl、创建和删除临时命名空间的权限），按现场设备编号检查实际注入与调度拒绝。

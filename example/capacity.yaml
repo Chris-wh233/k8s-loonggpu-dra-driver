@@ -1,0 +1,38 @@
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: lg-capacity
+spec:
+  spec:
+    devices:
+      requests:
+      - name: gpu
+        exactly:
+          deviceClassName: graphics.gpu.loongson.cn
+          count: 1
+          selectors:
+          - cel:
+              expression: >-
+                'memory' in device.capacity['gpu.loongson.cn'] &&
+                device.capacity['gpu.loongson.cn'].memory.compareTo(quantity('32Gi')) >= 0 &&
+                'computeUnits' in device.capacity['gpu.loongson.cn'] &&
+                device.capacity['gpu.loongson.cn'].computeUnits.compareTo(quantity('8')) >= 0 &&
+                'simdUnits' in device.capacity['gpu.loongson.cn'] &&
+                device.capacity['gpu.loongson.cn'].simdUnits.compareTo(quantity('32')) >= 0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lg-capacity
+spec:
+  restartPolicy: Never
+  resourceClaims:
+  - name: gpu
+    resourceClaimTemplateName: lg-capacity
+  containers:
+  - name: probe
+    image: localhost/loonggpu-dra:dev
+    command: ["/probe", "graphics"]
+    resources:
+      claims:
+      - name: gpu
