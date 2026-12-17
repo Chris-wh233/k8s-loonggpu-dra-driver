@@ -41,6 +41,7 @@ func main() {
 			log.Fatal(errno)
 		}
 		fmt.Printf("%s driver=%s %d.%d.%d\n", p, unix.ByteSliceToString(name[:]), v.Major, v.Minor, v.Patch)
+		printActiveCU(f)
 		f.Close()
 	}
 	k, err := os.OpenFile("/dev/kcd", os.O_RDWR, 0)
@@ -79,4 +80,27 @@ func probeKCD(f *os.File) {
 	if query.Count == 0 {
 		log.Fatal("KCD has no GPU for this process")
 	}
+}
+
+// LOONGGPU_INFO_DEV_INFO accepts a truncated output buffer. Keep the layout
+// through cu_active_number only (include/loonggpu_drm.h, loonggpu 1.0.2).
+// DRM reports hardware information even for devices not managed by KCD.
+func printActiveCU(f *os.File) {
+	var dev struct {
+		DeviceID uint32
+		Pad      [11]uint32
+		ActiveCU uint32
+	}
+	info := struct {
+		Output      unsafe.Pointer
+		Size, Query uint32
+		Args        [4]uint32
+	}{Output: unsafe.Pointer(&dev), Size: uint32(unsafe.Sizeof(dev)), Query: 0x16}
+	// DRM_IOCTL_LOONGGPU_INFO = _IOW('d', 0x45, struct drm_loonggpu_info)
+	_, _, errno := unix.Syscall(unix.SYS_IOCTL, f.Fd(), 0x40006445|unsafe.Sizeof(info)<<16, uintptr(unsafe.Pointer(&info)))
+	if errno != 0 {
+		log.Printf("DRM device info unavailable on %s: %v", f.Name(), errno)
+		return
+	}
+	fmt.Printf("DRM deviceID=0x%04x activeCU=%d\n", dev.DeviceID, dev.ActiveCU)
 }

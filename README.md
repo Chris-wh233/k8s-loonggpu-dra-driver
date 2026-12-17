@@ -102,3 +102,7 @@ kubectl -n loonggpu-test delete -f example/shared-pods.yaml
 ## 驱动版本
 
 driverVersionFull 优先读取加载模块的 sysfs version。缺少该文件时，从 /var/lib/dkms/loonggpu 下寻找与已加载模块的 GNU Build ID 完全相同的 loonggpu.ko，仅采信唯一匹配的版本。driverVersionSource 为 sysfs 或 dkms-build-id。仅符合语义版本时附加 driverVersion。没有匹配、版本冲突或模块文件压缩时不猜测版本。Chart 0.3.0 默认只读挂载该 DKMS 目录（不存在时由 kubelet 创建目录），可用 --set mountDKMS=false 关闭。
+
+## 图形与计算能力
+
+工作负载 /probe 通过 DRM_IOCTL_LOONGGPU_INFO 查询 activeCU。LG100（用户态 LG110、gsgpu）实测 1 CU，支持图形渲染，当前驱动未提供 KCD。LG210 实测 8 CU，与 KCD 的 32 SIMD、每 CU 4 SIMD 一致。DRM 读数用于诊断。只有 KCD 匹配的设备才会上报计算容量，避免将纯图形访问误判为通用计算。探针查询失败不影响其他检测。
