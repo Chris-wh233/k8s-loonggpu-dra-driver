@@ -31,7 +31,7 @@ spec:
     resourceClaimTemplateName: lg-capacity
   containers:
   - name: probe
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/probe"]
     resources:
       claims:

@@ -1,4 +1,4 @@
-image: localhost/loonggpu-dra:dev
+image: k8s-loonggpu-dra-driver:v1.0.0
 pullPolicy: IfNotPresent
 nodeSelector:
   kubernetes.io/os: linux

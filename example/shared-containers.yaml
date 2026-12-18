@@ -23,7 +23,7 @@ spec:
     resourceClaimTemplateName: lg-shared-containers
   containers:
   - name: first
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}
@@ -31,7 +31,7 @@ spec:
       claims:
       - name: gpu
   - name: second
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/probe"]
     env:
     - {name: HOLD, value: "true"}

@@ -28,7 +28,6 @@ with tarfile.open(fileobj=layer, mode="w") as archive:
     for binary in ("gpu-kubeletplugin", "webhook", "probe", "discover"):
         add(archive, binary, Path("bin", binary).read_bytes(), 0o755)
     add(archive, "LICENSE", Path("LICENSE").read_bytes())
-    add(archive, "NOTICE", Path("NOTICE").read_bytes())
 
 raw = layer.getvalue()
 config = encode({

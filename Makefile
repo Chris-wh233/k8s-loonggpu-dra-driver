@@ -1,6 +1,6 @@
 export CGO_ENABLED=0
 export GOFLAGS=-buildvcs=false -mod=vendor
-IMAGE ?= localhost/loonggpu-dra:dev
+IMAGE ?= k8s-loonggpu-dra-driver:v1.0.0
 
 .PHONY: build test image
 build:

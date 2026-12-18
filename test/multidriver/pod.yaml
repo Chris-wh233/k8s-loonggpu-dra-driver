@@ -15,7 +15,7 @@ spec:
       type: File
   containers:
   - name: both
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/checker", "both"]
     volumeMounts:
     - {name: checker, mountPath: /checker, readOnly: true}
@@ -25,7 +25,7 @@ spec:
       claims:
       - name: both
   - name: gpu
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/checker", "gpu"]
     volumeMounts:
     - {name: checker, mountPath: /checker, readOnly: true}
@@ -36,7 +36,7 @@ spec:
       - name: both
         request: gpu
   - name: peer
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/checker", "peer"]
     volumeMounts:
     - {name: checker, mountPath: /checker, readOnly: true}

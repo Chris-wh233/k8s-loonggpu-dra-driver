@@ -23,7 +23,7 @@ spec:
     resourceClaimTemplateName: loonggpu-render
   containers:
   - name: loonggpu
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     command: ["/usr/lib/loongarch64-linux-gnu/ld-linux-loongarch-lp64d.so.1","/render"]
     env:
     - {name: LD_LIBRARY_PATH, value: "/usr/lib/loongarch64-linux-gnu:/usr/lib/loongarch64-linux-gnu/loonggpu"}

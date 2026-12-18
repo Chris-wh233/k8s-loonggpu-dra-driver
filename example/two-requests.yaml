@@ -26,7 +26,7 @@ spec:
     resourceClaimTemplateName: loonggpu-two-requests
   containers:
   - name: first
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     imagePullPolicy: IfNotPresent
     command: ["/probe"]
     resources:
@@ -34,7 +34,7 @@ spec:
       - name: gpu
         request: first
   - name: second
-    image: localhost/loonggpu-dra:dev
+    image: k8s-loonggpu-dra-driver:v1.0.0
     imagePullPolicy: IfNotPresent
     command: ["/probe"]
     resources:
